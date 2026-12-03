@@ -38,11 +38,15 @@ from hebrew_readability.config import (
 try:
     from features.extractor import FeatureExtractor
     from features.preprocessor import HebrewReadabilityPreprocessor
-except ImportError:
+except ImportError as first_error:
     try:
         from hebrew_readability.features.extractor import FeatureExtractor
         from hebrew_readability.features.preprocessor import HebrewReadabilityPreprocessor
     except ImportError:
+        logging.exception(
+            "Failed to import FeatureExtractor. First import error: %s",
+            first_error,
+        )
         FeatureExtractor = None  # type: ignore
         HebrewReadabilityPreprocessor = None  # type: ignore
 
