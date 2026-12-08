@@ -25,38 +25,82 @@ _MARIAN_MODEL: Optional[Any] = None
 _CACHED_DICTS: Optional[Tuple[Tuple[Dict, ...], int]] = None
 
 
+
 def _get_alignment_models():
-    """Lazy singleton loader for SpaCy, MarianMT, and XLM-RoBERTa."""
-    global _NLP_EN, _XLM_TOKENIZER, _XLM_MODEL, _MARIAN_TOKENIZER, _MARIAN_MODEL
-    if _NLP_EN is None:
-        try:
-            _NLP_EN = spacy.load("en_core_web_sm", disable=["parser", "ner"])
-        except OSError:
-            from spacy.cli import download
-            download("en_core_web_sm")
-            _NLP_EN = spacy.load("en_core_web_sm", disable=["parser", "ner"])
+    """Lazy loader for SpaCy, MarianMT, and XLM-RoBERTa."""
+    global _NLP_EN, _XLM_TOKENIZER, _XLM_MODEL
+    global _MARIAN_TOKENIZER, _MARIAN_MODEL
 
-        xlm_name = "xlm-roberta-base"
-        _XLM_TOKENIZER = AutoTokenizer.from_pretrained(xlm_name)
-        _XLM_MODEL = (
-            AutoModel.from_pretrained(
-                xlm_name,
-                output_attentions=True,
-                output_hidden_states=True,
-                torch_dtype=torch.float16,
+    try:
+        if _NLP_EN is None:
+            logger.info("Loading SpaCy English model...")
+            try:
+                _NLP_EN = spacy.load(
+                    "en_core_web_sm",
+                    disable=["parser", "ner"]
+                )
+            except OSError:
+                from spacy.cli import download
+                download("en_core_web_sm")
+                _NLP_EN = spacy.load(
+                    "en_core_web_sm",
+                    disable=["parser", "ner"]
+                )
+            logger.info("SpaCy model loaded successfully.")
+
+        if _XLM_TOKENIZER is None:
+            logger.info("Loading XLM tokenizer...")
+            _XLM_TOKENIZER = AutoTokenizer.from_pretrained(
+                "xlm-roberta-base"
             )
-            .to("cpu")
-            .eval()
-        )
+            logger.info("XLM tokenizer loaded successfully.")
 
-        marian_name = "Helsinki-NLP/opus-mt-tc-big-he-en"
-        _MARIAN_TOKENIZER = MarianTokenizer.from_pretrained(marian_name)
-        _MARIAN_MODEL = (
-            MarianMTModel.from_pretrained(marian_name, torch_dtype=torch.float16)
-            .to("cpu")
-            .eval()
-        )
-    return _NLP_EN, _XLM_TOKENIZER, _XLM_MODEL, _MARIAN_TOKENIZER, _MARIAN_MODEL
+        if _XLM_MODEL is None:
+            logger.info("Loading XLM model...")
+            _XLM_MODEL = (
+                AutoModel.from_pretrained(
+                    "xlm-roberta-base",
+                    output_attentions=True,
+                    output_hidden_states=True,
+                    torch_dtype=torch.float16,
+                )
+                .to("cpu")
+                .eval()
+            )
+            logger.info("XLM model loaded successfully.")
+
+        if _MARIAN_TOKENIZER is None:
+            logger.info("Loading Marian tokenizer...")
+            _MARIAN_TOKENIZER = MarianTokenizer.from_pretrained(
+                "Helsinki-NLP/opus-mt-tc-big-he-en"
+            )
+            logger.info("Marian tokenizer loaded successfully.")
+
+        if _MARIAN_MODEL is None:
+            logger.info("Loading Marian model...")
+            _MARIAN_MODEL = (
+                MarianMTModel.from_pretrained(
+                    "Helsinki-NLP/opus-mt-tc-big-he-en",
+                    torch_dtype=torch.float16
+                )
+                .to("cpu")
+                .eval()
+            )
+            logger.info("Marian model loaded successfully.")
+
+    except Exception:
+        logger.exception("Failed to load alignment models.")
+        raise
+
+    logger.info("All alignment models are ready.")
+
+    return (
+        _NLP_EN,
+        _XLM_TOKENIZER,
+        _XLM_MODEL,
+        _MARIAN_TOKENIZER,
+        _MARIAN_MODEL,
+    )
 
 
 def load_cascading_dictionaries(
